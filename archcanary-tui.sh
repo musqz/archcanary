@@ -452,6 +452,28 @@ _settings_menu() {
     done
 }
 
+_notifications_menu() {
+    while true; do
+        _header
+        echo "Notification history"
+        echo
+        echo "1) Show last 20"
+        echo "2) Show all"
+        echo "3) Clear history"
+        echo "0) Back"
+        echo
+        local c
+        read -rp "Choice: " c || exit 0
+        case "$c" in
+            1) _header; archcanary --last; _pause ;;
+            2) _header; archcanary --last=all; _pause ;;
+            3) _header; archcanary --last-clear; _pause ;;
+            0|"") return 0 ;;
+            *) ;;
+        esac
+    done
+}
+
 _main_menu() {
     while true; do
         _header
@@ -466,7 +488,8 @@ _main_menu() {
         echo " 9) Manage allowlists"
         echo "10) Edit config"
         echo "11) Settings"
-        echo "12) About"
+        echo "12) Notification history"
+        echo "13) About"
         echo " 0) Quit"
         echo
         local choice
@@ -483,7 +506,8 @@ _main_menu() {
             9) _allowlists_menu ;;
             10) _config_menu ;;
             11) _settings_menu ;;
-            12) _about ;;
+            12) _notifications_menu ;;
+            13) _about ;;
             0|"") return 0 ;;
             *)
                 echo "Invalid choice."
