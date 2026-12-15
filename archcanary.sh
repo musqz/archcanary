@@ -163,18 +163,22 @@ _notify_hist_add() {
     local f
     f="$(_notify_hist_file)"
     [[ $EUID -eq 0 && -z "${SUDO_USER:-}" && -z "${PKEXEC_UID:-}" ]] && return 0
-    mkdir -p "${f%/*}" 2>/dev/null || return 0
-    printf '%s\t%s\t%s\t%s\n' "$(date +%Y-%m-%dT%H:%M:%S)" "$1" "${2//$'\t'/ }" "$3" >>"$f" 2>/dev/null || return 0
     if [[ $EUID -eq 0 ]]; then
-        _chown_to_invoker "${f%/*}"
-        _chown_to_invoker "$f"
+        _run_as_invoker mkdir -p "${f%/*}" 2>/dev/null || return 0
+    else
+        mkdir -p "${f%/*}" 2>/dev/null || return 0
     fi
+    # Empty fields would collapse under `read` with a tab IFS in --last.
+    printf '%s\t%s\t%s\t%s\n' "$(date +%Y-%m-%dT%H:%M:%S)" "$1" "${2:-see scan log}" "$3" >>"$f" 2>/dev/null || return 0
+    [[ $EUID -eq 0 ]] && _chown_to_invoker "$f"
+    return 0
 }
 
 # First finding line of a scan log, colour stripped; empty if none.
 _notify_first_finding() {
     [[ -r "$1" ]] || return 0
     sed 's/\x1b\[[0-9;]*m//g' "$1" 2>/dev/null \
+        | grep -v -E '^ *WARNING: (failed to fetch|no cached PKGBUILD|no log produced)' \
         | grep -m1 -E '^ *(WARNING|ALERT|MALICIOUS|INFECTED)' | sed 's/^ *//' || true
 }
 
@@ -182,16 +186,19 @@ _last_cli() {
     local f n="${1:-20}"
     f="$(_notify_hist_file)"
     if [[ "$n" == "clear" ]]; then
-        : >"$f" 2>/dev/null || true
+        if [[ -e "$f" ]] && ! : >"$f" 2>/dev/null; then
+            echo "Error: cannot clear $f" >&2
+            exit 1
+        fi
         echo "notification history cleared"
         exit 0
     fi
+    [[ "$n" == "all" || "$n" =~ ^[1-9][0-9]*$ ]] || { echo "Error: --last takes a positive number or 'all' (got '$n')" >&2; exit 1; }
     if [[ ! -s "$f" ]]; then
         echo "no notifications recorded"
         exit 0
     fi
     [[ "$n" == "all" ]] && n=$(wc -l <"$f")
-    [[ "$n" =~ ^[0-9]+$ ]] || { echo "Error: --last takes a number or 'all' (got '$n')" >&2; exit 1; }
     tac "$f" | head -n "$n" | while IFS=$'\t' read -r ts title detail src; do
         printf '%s  %s\n' "$(date -d "$ts" +'%x %X' 2>/dev/null || echo "$ts")" "$title"
         [[ -n "$detail" ]] && printf '    %s\n' "$detail"
@@ -202,19 +209,21 @@ _last_cli() {
 
 # Runs from archcanary-notify.service: notify once per new scan-result log.
 _notify_check_cli() {
-    local dir="${ARCHCANARY_STATE_DIR:-/var/lib/archcanary}" stamp f sig="" hit="" title
+    local dir="${ARCHCANARY_STATE_DIR:-/var/lib/archcanary}" stamp f sig="" hits=() title
     stamp="${XDG_STATE_HOME:-$HOME/.local/state}/archcanary/notified"
     for f in "$dir/last-scan.log" "$dir/last-scan-all-homes.log"; do
         [[ -r "$f" ]] || continue
         grep -qE 'RESULT: (INFECTED|REVIEW NEEDED)' "$f" 2>/dev/null || continue
         sig+="$f:$(stat -c %Y "$f")|"
-        [[ -z "$hit" ]] && hit="$f"
+        hits+=("$f")
     done
-    [[ -z "$hit" ]] && exit 0
+    [[ ${#hits[@]} -eq 0 ]] && exit 0
     [[ -r "$stamp" && "$(cat "$stamp")" == "$sig" ]] && exit 0
     mkdir -p "${stamp%/*}" && printf '%s' "$sig" >"$stamp"
     title="archcanary: security indicator detected"
-    _notify_hist_add "$title" "$(_notify_first_finding "$hit")" "${hit##*/}"
+    for f in "${hits[@]}"; do
+        _notify_hist_add "$title" "$(_notify_first_finding "$f")" "${f##*/}"
+    done
     notify-send -u critical -i archcanary-critical "$title" "Open Archcanary to review. Details: archcanary --last" 2>/dev/null || true
     exit 0
 }
