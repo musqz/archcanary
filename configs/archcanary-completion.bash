@@ -56,7 +56,7 @@ _archcanary() {
         --check-yarn-cache --check-pnpm-cache --check-pkgbuild --pkgbuild-for= --check-bpftool
         --check-ldso --check-autostart --check-kmod --check-lynis
         --check-pkginteg --check-list-overlap --scan-all-homes --scan-user= --search-packages= --full --refresh --no-aur-audit --verbose -v --debug
-        --no-notify --no-summary --run-lynis --doctor --version -V --help -h
+        --no-notify --last --last-clear --no-summary --run-lynis --doctor --version -V --help -h
         --log-file= --package-list= --malicious-npm-list= --chaos-rat-list=
         --russian-spam-list= --community-list= --extra-list= --start-date= --end-date=
         --color= --format= --doctor=

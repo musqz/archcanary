@@ -148,6 +148,77 @@ _shadow_pin() {
     return 0
 }
 
+# ---------------------------------------------------------------------------
+# Notification history: one TSV line per desktop notification
+# (ISO time, title, detail, source) in ~/.local/share/archcanary/notifications.tsv.
+# --last shows it, --last-clear empties it, --notify-check is what the
+# user-level notify.service runs.
+# ---------------------------------------------------------------------------
+_notify_hist_file() {
+    echo "${ARCHCANARY_NOTIFY_LOG:-${XDG_DATA_HOME:-$HOME/.local/share}/archcanary/notifications.tsv}"
+}
+
+# $1 title, $2 detail, $3 source. A bare root run (timer) has no user to own the file.
+_notify_hist_add() {
+    local f
+    f="$(_notify_hist_file)"
+    [[ $EUID -eq 0 && -z "${SUDO_USER:-}" && -z "${PKEXEC_UID:-}" ]] && return 0
+    mkdir -p "${f%/*}" 2>/dev/null || return 0
+    printf '%s\t%s\t%s\t%s\n' "$(date +%Y-%m-%dT%H:%M:%S)" "$1" "${2//$'\t'/ }" "$3" >>"$f" 2>/dev/null || return 0
+    if [[ $EUID -eq 0 ]]; then
+        _chown_to_invoker "${f%/*}"
+        _chown_to_invoker "$f"
+    fi
+}
+
+# First finding line of a scan log, colour stripped; empty if none.
+_notify_first_finding() {
+    [[ -r "$1" ]] || return 0
+    sed 's/\x1b\[[0-9;]*m//g' "$1" 2>/dev/null \
+        | grep -m1 -E '^ *(WARNING|ALERT|MALICIOUS|INFECTED)' | sed 's/^ *//' || true
+}
+
+_last_cli() {
+    local f n="${1:-20}"
+    f="$(_notify_hist_file)"
+    if [[ "$n" == "clear" ]]; then
+        : >"$f" 2>/dev/null || true
+        echo "notification history cleared"
+        exit 0
+    fi
+    if [[ ! -s "$f" ]]; then
+        echo "no notifications recorded"
+        exit 0
+    fi
+    [[ "$n" == "all" ]] && n=$(wc -l <"$f")
+    [[ "$n" =~ ^[0-9]+$ ]] || { echo "Error: --last takes a number or 'all' (got '$n')" >&2; exit 1; }
+    tac "$f" | head -n "$n" | while IFS=$'\t' read -r ts title detail src; do
+        printf '%s  %s\n' "$(date -d "$ts" +'%x %X' 2>/dev/null || echo "$ts")" "$title"
+        [[ -n "$detail" ]] && printf '    %s\n' "$detail"
+        printf '    source: %s\n' "$src"
+    done
+    exit 0
+}
+
+# Runs from archcanary-notify.service: notify once per new scan-result log.
+_notify_check_cli() {
+    local dir="${ARCHCANARY_STATE_DIR:-/var/lib/archcanary}" stamp f sig="" hit="" title
+    stamp="${XDG_STATE_HOME:-$HOME/.local/state}/archcanary/notified"
+    for f in "$dir/last-scan.log" "$dir/last-scan-all-homes.log"; do
+        [[ -r "$f" ]] || continue
+        grep -qE 'RESULT: (INFECTED|REVIEW NEEDED)' "$f" 2>/dev/null || continue
+        sig+="$f:$(stat -c %Y "$f")|"
+        [[ -z "$hit" ]] && hit="$f"
+    done
+    [[ -z "$hit" ]] && exit 0
+    [[ -r "$stamp" && "$(cat "$stamp")" == "$sig" ]] && exit 0
+    mkdir -p "${stamp%/*}" && printf '%s' "$sig" >"$stamp"
+    title="archcanary: security indicator detected"
+    _notify_hist_add "$title" "$(_notify_first_finding "$hit")" "${hit##*/}"
+    notify-send -u critical -i archcanary-critical "$title" "Open Archcanary to review. Details: archcanary --last" 2>/dev/null || true
+    exit 0
+}
+
 # Prints the sha256 of an installed package's pacman-db mtree (root-owned,
 # written at install time), else nothing. Used to pin a package allowlist
 # entry; PACMAN_LOCAL_DB overrides the db path for tests and is ignored as root.
@@ -518,6 +589,10 @@ for arg in "$@"; do
         --no-summary)            NO_SUMMARY=true ;;
         --color=*)               _COLOR_ARG="${arg#*=}" ;;
         --format=*)              _FORMAT_ARG="${arg#*=}" ;;
+        --last)                  _last_cli ;;
+        --last-clear)            _last_cli clear ;;
+        --last=*)                _last_cli "${arg#*=}" ;;
+        --notify-check)          _notify_check_cli ;;
         --doctor)                DOCTOR=true ;;
         --doctor=*)              DOCTOR=true; DOCTOR_SECTIONS="${arg#*=}" ;;
         --run-lynis)             RUN_LYNIS=true ;;
@@ -582,6 +657,8 @@ for arg in "$@"; do
             echo "  --end-date=YYYY-MM-DD     Only flag packages installed on or before this date (env: END_DATE);"
             echo "                            also narrows check [7] to cached PKGBUILDs mtime'd on or before it"
             echo "  --no-notify               Suppress the desktop notification on detection"
+            echo "  --last[=N|all]            Show past notifications, newest first (default 20) and exit"
+            echo "  --last-clear              Empty the notification history and exit"
             echo "  --no-summary              Suppress the check summary table at the end of a scan"
             echo "  --color=auto|always|never Control symbol/color output (default: auto; also obeys NO_COLOR env)"
             echo "  --format=text|json        Output a JSON summary instead of the human-readable report"
@@ -5324,9 +5401,10 @@ if [[ $EXIT_CODE -eq 2 ]] && ! $NO_NOTIFY; then
                     [[ "${_SUMMARY_CODES[$_i]}" -eq 2 ]] && _notify_title="archcanary: malicious package detected" ;;
             esac
         done
+        _notify_hist_add "$_notify_title" "$(_notify_first_finding "$LOG_FILE")" "scan"
         "${_notify_runner[@]}" notify-send -u critical -i archcanary-critical \
             "$_notify_title" \
-            "Indicators found. Open Archcanary to review."
+            "Indicators found. Open Archcanary to review. Details: archcanary --last"
         unset _notify_runner
     fi
 fi

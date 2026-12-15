@@ -4711,6 +4711,30 @@ echo "=== Matching Tests ==="
 # test_systemd_unit_percent_escape — systemd expands a lone % in Exec*= lines
 # as a unit specifier before sh runs; literal percents must be written %%.
 # ---------------------------------------------------------------------------
+test_notify_history() {
+    local t out
+    t=$(mktemp -d)
+    mkdir "$t/st" "$t/bin"
+    printf ' WARNING: suspicious autostart entry: /x/a.desktop\n RESULT: REVIEW NEEDED - x\n' >"$t/st/last-scan.log"
+    printf '#!/bin/sh\n:\n' >"$t/bin/notify-send"; chmod +x "$t/bin/notify-send"
+    local env=(env HOME="$t" PATH="$t/bin:$PATH" ARCHCANARY_NOTIFY_LOG="$t/n.tsv" ARCHCANARY_STATE_DIR="$t/st")
+    "${env[@]}" bash "$REPO_DIR/archcanary.sh" --notify-check
+    "${env[@]}" bash "$REPO_DIR/archcanary.sh" --notify-check
+    out=$("${env[@]}" bash "$REPO_DIR/archcanary.sh" --last)
+    if [[ "$(wc -l <"$t/n.tsv")" -eq 1 && "$out" == *"WARNING: suspicious autostart entry: /x/a.desktop"* ]]; then
+        pass "notify_history: one entry per scan result, --last shows the finding"
+    else
+        fail "notify_history: unexpected history: $(cat "$t/n.tsv")"
+    fi
+    "${env[@]}" bash "$REPO_DIR/archcanary.sh" --last-clear >/dev/null
+    if [[ ! -s "$t/n.tsv" ]]; then
+        pass "notify_history: --last-clear empties the list"
+    else
+        fail "notify_history: --last-clear left entries"
+    fi
+    rm -rf "$t"
+}
+
 test_systemd_unit_percent_escape() {
     local hits
     hits=$(grep -nE '^Exec[A-Za-z]*=' "$REPO_DIR"/systemd/system/*.service \
@@ -4893,6 +4917,9 @@ test_check_logs_migrated
 
 $VERBOSE && msg "--- Test 46: systemd unit Exec lines escape % ---"
 test_systemd_unit_percent_escape
+
+$VERBOSE && msg "--- Test 47: notification history (--last, --last-clear, --notify-check) ---"
+test_notify_history
 
 echo "=== Results: $PASS_COUNT PASS, $FAIL_COUNT FAIL ==="
 [[ $FAIL_COUNT -eq 0 ]] || exit 1
