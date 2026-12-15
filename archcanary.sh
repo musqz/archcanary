@@ -179,7 +179,8 @@ _notify_first_finding() {
     [[ -r "$1" ]] || return 0
     sed 's/\x1b\[[0-9;]*m//g' "$1" 2>/dev/null \
         | grep -v -E '^ *WARNING: (failed to fetch|no cached PKGBUILD|no log produced)' \
-        | grep -m1 -E '^ *(WARNING|ALERT|MALICIOUS|INFECTED)' | sed 's/^ *//' || true
+        | awk '/^ *(WARNING|ALERT|MALICIOUS|INFECTED)/ { sub(/^ +/, ""); if ($0 ~ /:$/) { first = $0; next } print; exit }
+               first != "" { sub(/^ +/, ""); print first " " $0; exit }' || true
 }
 
 _last_cli() {

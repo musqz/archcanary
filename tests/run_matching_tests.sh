@@ -15,6 +15,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(dirname "$SCRIPT_DIR")"
 VERBOSE=false
+# Scans in the tests would otherwise append to the real notification history.
+ARCHCANARY_NOTIFY_LOG="$(mktemp)"; export ARCHCANARY_NOTIFY_LOG
+trap 'rm -f "$ARCHCANARY_NOTIFY_LOG"' EXIT
 FAIL_COUNT=0
 PASS_COUNT=0
 
@@ -4732,6 +4735,14 @@ test_notify_history() {
         pass "notify_history: --last keeps detail and source apart"
     else
         fail "notify_history: --last mixed up fields: $out"
+    fi
+    mkdir "$t/st2"
+    printf '  WARNING: 1 possibly infected package(s):\n  - pinpkg (installed: x)\n RESULT: INFECTED - x\n' >"$t/st2/last-scan.log"
+    "${env[@]}" ARCHCANARY_STATE_DIR="$t/st2" bash "$REPO_DIR/archcanary.sh" --notify-check
+    if tail -1 "$t/n.tsv" | grep -q 'infected package(s): - pinpkg'; then
+        pass "notify_history: a finding that ends in ':' includes the next line"
+    else
+        fail "notify_history: package name missing from detail: $(tail -1 "$t/n.tsv")"
     fi
     "${env[@]}" bash "$REPO_DIR/archcanary.sh" --last-clear >/dev/null
     if [[ ! -s "$t/n.tsv" ]]; then
