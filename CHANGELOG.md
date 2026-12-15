@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added: `--last[=N|all]` lists past desktop notifications (date, first finding, source) from `~/.local/share/archcanary/notifications.tsv`; `--last-clear` empties it.
+- Fix: `archcanary-notify.service` runs `archcanary --notify-check` and notifies once per new scan-result log. It used to re-fire on every path trigger while an old `last-scan-all-homes.log` still said `REVIEW NEEDED`.
+
 ## v0.1.45 (2026-11-13)
 
 - Fix: PKGBUILD heredoc comment no longer contains the word `kprobe`; traur 0.6.2 `P-EBPF-ROOTKIT` matched it and scored the AUR package SKETCHY (56/100).
