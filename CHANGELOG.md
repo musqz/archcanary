@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added: TUI menu item 12 "Notification history" (show, show all, clear); About is now 13.
 - Added: `--last[=N|all]` lists past desktop notifications (date, first finding, source) from `~/.local/share/archcanary/notifications.tsv`; `--last-clear` empties it.
 - Fix: `archcanary-notify.service` runs `archcanary --notify-check` and notifies once per new scan-result log. It used to re-fire on every path trigger while an old `last-scan-all-homes.log` still said `REVIEW NEEDED`.
 
