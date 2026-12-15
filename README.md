@@ -179,6 +179,8 @@ run everything at once with `--full`.
 | `--start-date=YYYY-MM-DD` | Only flag packages installed on or after this date (env: `START_DATE`) | — |
 | `--end-date=YYYY-MM-DD` | Only flag packages installed on or before this date (env: `END_DATE`) | — |
 | `--no-notify` | Suppress the desktop notification on detection | — |
+| `--last[=N\|all]` | Show past notifications with date and first finding, newest first (default 20) | — |
+| `--last-clear` | Empty the notification history | — |
 | `--no-summary` | Suppress the check summary table at the end of a scan | — |
 | `--color=auto\|always\|never` | Control symbol/color output (default: `auto`; also obeys `NO_COLOR` env) | — |
 | `--format=text\|json` | Output a JSON summary instead of the human-readable report | — |

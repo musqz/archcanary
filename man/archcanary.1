@@ -256,6 +256,14 @@ the log is written to
 .B \-\-no-notify
 Suppress the desktop notification on detection.
 .TP
+\fB\-\-last\fR[=\fIN\fR|\fIall\fR]
+Show past desktop notifications, newest first (default 20), with date and the first finding, and exit.
+The history is
+.IR ~/.local/share/archcanary/notifications.tsv .
+.TP
+.B \-\-last-clear
+Empty the notification history and exit.
+.TP
 .B \-\-no-summary
 Suppress the check summary table at the end of a scan.
 .TP
@@ -390,6 +398,10 @@ Last system scan result.
 .TP
 .I ~/.cache/archcanary/last-user-scan.log
 Last user scan result.
+.TP
+.I ~/.local/share/archcanary/notifications.tsv
+Notification history (tab-separated: time, title, first finding, source). Shown by
+.BR "\-\-last" .
 .TP
 .I /var/lib/archcanary/last-scan-all-homes.log
 Last
