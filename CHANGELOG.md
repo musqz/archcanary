@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix: `--last` detail names the package when a finding line ends in `:` (it showed only "1 possibly infected package(s):").
+- Fix: the test suite no longer appends its fixture scans to the real `~/.local/share/archcanary/notifications.tsv`; run `archcanary --last-clear` to drop test entries from v0.1.46.
+
 ## v0.1.46 (2026-12-15)
 
 - Added: TUI menu item 12 "Notification history" (show, show all, clear); About is now 13.
