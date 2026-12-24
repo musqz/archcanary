@@ -81,6 +81,7 @@ CHECK_KMOD=false
 CHECK_LYNIS=false
 CHECK_PKGINTEG=false
 CHECK_LIST_OVERLAP=false
+CHECK_VAUR=false
 CHECK_FULL=false
 SCAN_ALL_HOMES=false
 # True only if --check-lynis was passed directly, not just via --full.
@@ -578,6 +579,7 @@ for arg in "$@"; do
         --check-lynis)      CHECK_LYNIS=true; EXPLICIT_LYNIS=true ;;
         --check-pkginteg)   CHECK_PKGINTEG=true ;;
         --check-list-overlap) CHECK_LIST_OVERLAP=true ;;
+        --vaur)          CHECK_VAUR=true ;;
         --scan-all-homes) SCAN_ALL_HOMES=true ;;
         --scan-user=*)    SCAN_USER_OPTS+=("${arg#*=}") ;;
         --full)          CHECK_SYSTEMD=true; CHECK_EBPF=true; CHECK_NPM_CACHE=true; CHECK_BUN_CACHE=true; CHECK_YARN_CACHE=true; CHECK_PNPM_CACHE=true; CHECK_PKGBUILD=true; CHECK_BPFTOOL=true; CHECK_LDSO=true; CHECK_AUTOSTART=true; CHECK_KMOD=true; CHECK_LYNIS=true; CHECK_PKGINTEG=true; CHECK_FULL=true ;;
@@ -653,6 +655,8 @@ for arg in "$@"; do
             echo "  --run-lynis        Run a full Lynis audit (lynis audit system) and exit — not included in --full"
             echo "  --full             Enable all checks"
             echo "  --refresh          Download the latest package list before scanning (incl. aur-audit black/red feed)"
+            echo "  --vaur             Warn about installed foreign packages that VAUR (vaur.butterfly.so) reviewed as unsafe"
+            echo "                     (cached; update with --vaur --refresh; not included in --full)"
             echo "  --no-aur-audit     Skip the aur-audit.wtako.net feed on --refresh (env: AUR_AUDIT_ENABLE=false)"
             echo "  --verbose, -v, --debug    Verbose output (--debug also enables set -x)"
             echo "  --log-file=PATH           Write full detail log to PATH (auto: ~/.cache/archcanary/aur-check-<date>.log)"
@@ -1397,7 +1401,7 @@ _invoker_user() {
 _chown_to_invoker() {
     local _invoker
     _invoker="$(_invoker_user)"
-    [[ -n "$_invoker" ]] && chown "$_invoker": "$1" 2>/dev/null
+    [[ -n "$_invoker" ]] && chown -h "$_invoker": "$1" 2>/dev/null
     return 0
 }
 
@@ -1736,6 +1740,9 @@ AUR_AUDIT_ENABLE="${AUR_AUDIT_ENABLE:-$(_archcanary_env_get AUR_AUDIT_ENABLE)}"
 AUR_AUDIT_ENABLE="${AUR_AUDIT_ENABLE:-true}"
 AUR_AUDIT_ENABLE="${AUR_AUDIT_ENABLE,,}"
 unset -f _archcanary_env_get
+
+# "name score version" per line, built from VAUR's unsafe list by --vaur.
+VAUR_LIST="${VAUR_LIST:-$AUR_CONFIG_DIR/vaur_unsafe.txt}"
 
 EXTRA_LISTS_CONF="${EXTRA_LISTS_CONF:-$AUR_CONFIG_DIR/extra_lists.conf}"
 EXTRA_PKGS=()
@@ -4470,6 +4477,118 @@ check_pkginteg() {
 }
 
 # ---------------------------------------------------------------------------
+# Check 15: VAUR unsafe reviews (opt-in, warn-only). The whole list is
+# downloaded and matched locally, so no package names leave the machine.
+# ---------------------------------------------------------------------------
+_refresh_vaur() {
+    local url="https://vaur.butterfly.so/api/packages?status=unsafe" tmp body
+    local page=1 pages=1 total=0
+    tmp=$(mktemp) || return 1
+    CLEANUP_FILES+=("$tmp")
+    while (( page <= pages )); do
+        body=$(curl -fsSL --compressed --max-time 30 "$url&page=$page") || return 1
+        if (( page == 1 )); then
+            total=$(grep -oP '"total":\K[0-9]+' <<<"$body" | tail -1) || return 1
+            pages=$(grep -oP '"pages":\K[0-9]+' <<<"$body" | tail -1) || return 1
+            (( pages <= 200 )) || return 1
+        fi
+        # "},{\"" cannot occur inside a JSON string, so it only separates rows.
+        # The character classes keep escape sequences out of the terminal.
+        sed 's/},{"/}\n{"/g' <<<"$body" | awk '{
+            n = v = ""; s = 0
+            if (match($0, /"Name":"[A-Za-z0-9@._+-]+"/))     n = substr($0, RSTART + 8, RLENGTH - 9)
+            if (match($0, /"Version":"[A-Za-z0-9@._+:~-]+"/)) v = substr($0, RSTART + 11, RLENGTH - 12)
+            if (match($0, /"Score":[0-9]+/))                  s = substr($0, RSTART + 8, RLENGTH - 8) + 0
+            if (n != "" && v != "" && s <= 10) print n, s, v
+            else print "!", $0
+        }' >>"$tmp"
+        page=$((page + 1))
+    done
+    sort -u -o "$tmp" "$tmp" || return 1
+    # A short count means a list that moved between pages.
+    (( total > 0 && $(wc -l <"$tmp") == total )) || return 1
+    local skipped new
+    skipped=$(grep -c '^!' "$tmp") || true
+    (( skipped < total )) || return 1
+    (( skipped == 0 )) || echo >&2 "WARNING: $skipped VAUR row(s) could not be parsed and were skipped."
+    # Replace rather than write through: under sudo, a symlink planted at
+    # VAUR_LIST must not redirect the write.
+    new=$(mktemp "$VAUR_LIST.XXXXXX") || return 1
+    CLEANUP_FILES+=("$new")
+    grep -v '^!' "$tmp" >"$new" && chmod 644 "$new" && mv -fT "$new" "$VAUR_LIST"
+}
+
+check_vaur() {
+    if [[ ! -s "$VAUR_LIST" ]] || $REFRESH_PACKAGE_LIST; then
+        echo "  Fetching VAUR's unsafe list..."
+        if _refresh_vaur; then
+            _chown_to_invoker "$VAUR_LIST"
+        else
+            echo >&2 "WARNING: failed to fetch the VAUR list — keeping any cached copy."
+        fi
+    fi
+    if [[ ! -s "$VAUR_LIST" ]]; then
+        echo "  WARNING: no VAUR list available -- nothing checked."
+        return 1
+    fi
+
+    local -A score=() reviewed=() seen=()
+    local name s ver
+    # The cache is user-writable and may be read as root: an unchecked score
+    # would be evaluated as code by the arithmetic below.
+    while read -r name s ver; do
+        [[ "$name" =~ ^[A-Za-z0-9@._+-]+$ && "$s" =~ ^([0-9]|10)$ && "$ver" =~ ^[A-Za-z0-9@._+:~-]+$ ]] || continue
+        score[$name]=$s reviewed[$name]=$ver
+    done <"$VAUR_LIST"
+    echo "  ${#score[@]} unsafe reviews, fetched $(date -r "$VAUR_LIST" +%x)."
+
+    local -a _pkg_allow found=()
+    IFS=: read -ra _pkg_allow <<< "${PACKAGE_ALLOWLIST:-}"
+    local -a levels=(None Low Medium High Critical)
+    local pkg inst level fp
+    while read -r pkg inst; do
+        [[ -v score["$pkg"] ]] || continue
+        if _allowlist_contains "$pkg" _pkg_allow; then
+            fp=""
+            [[ -v PACKAGE_PIN["$pkg"] ]] && fp=$(_pkg_fingerprint "$pkg")
+            if [[ -z "$fp" || "$fp" == "${PACKAGE_PIN[$pkg]}" ]]; then
+                echo "  INFO: package allowlisted (verified clean): $pkg"
+                continue
+            fi
+        fi
+        s=${score[$pkg]}
+        level="Unscored"
+        if (( s > 0 )); then
+            level=${levels[(s - 1) / 2]}
+            seen[$level]=1
+            level="$level, score $s/10"
+        fi
+        found+=("$pkg [$level] installed $inst, reviewed ${reviewed[$pkg]}
+      https://vaur.butterfly.so/packages/$pkg")
+    done < <(pacman -Qm)
+
+    if [[ ${#found[@]} -eq 0 ]]; then
+        echo "  No installed foreign package is marked unsafe by VAUR."
+        return 0
+    fi
+    echo "  WARNING: ${#found[@]} package(s) reviewed as unsafe by VAUR:"
+    print_list found
+
+    local -A about=(
+        [None]="rejected by the review, though with little to no severity"
+        [Low]="for example unpinned or unchecksummed downloads, or a broken build"
+        [Medium]="for example loose permissions, or files changed or exposed in some cases"
+        [High]="for example other local users can read, change or take over things"
+        [Critical]="for example root-level changes, or data deleted or exposed"
+    )
+    for level in "${levels[@]}"; do
+        [[ -v seen["$level"] ]] && echo "  $level: ${about[$level]}."
+    done
+    echo "  These are AI reviews by a third party. Read the package page before acting."
+    return 1
+}
+
+# ---------------------------------------------------------------------------
 # Check 14: Custom-list entries already covered by an official list
 # A note, not a warning — never affects EXIT_CODE, doesn't warn in the check
 # summary either. Just a quick way to keep track of what's redundant between
@@ -5307,6 +5426,14 @@ if $CHECK_PKGINTEG; then
     check_pkginteg && ret=$? || ret=$?
     _apply_ret "$ret" pkginteg
     _rec "Package integrity" "$ret" "13"
+    echo
+fi
+
+if $CHECK_VAUR; then
+    echo "--- [15] VAUR unsafe reviews ---"
+    check_vaur && ret=$? || ret=$?
+    [[ $ret -gt $EXIT_CODE ]] && EXIT_CODE=$ret
+    _rec "VAUR unsafe reviews" "$ret" "15"
     echo
 fi
 

@@ -152,6 +152,18 @@ command per affected file. A note, not a warning: never affects the exit
 status, never warns in the check summary, and not included in
 .BR \-\-full .
 .TP
+.B \-\-vaur
+Warn about installed foreign packages that
+.I vaur.butterfly.so
+(VAUR, a third-party AI-reviewed AUR mirror) marked unsafe, at any score.
+The whole list is downloaded once, cached in
+.I ~/.config/archcanary/vaur_unsafe.txt
+and matched locally; no package names are sent.
+.B \-\-vaur \-\-refresh
+updates it. A hit is a warning (exit status 1), never a confirmed infection.
+Packages in the package allowlist are skipped. Not included in
+.BR \-\-full .
+.TP
 .B \-\-scan\-all\-homes
 Enumerate real local users
 .RI ( /etc/login.defs " UID range, valid shell, home directory exists)"

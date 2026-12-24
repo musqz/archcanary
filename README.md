@@ -165,7 +165,8 @@ run everything at once with `--full`.
 | `--scan-all-homes` | Enumerate real local users (UID range from `/etc/login.defs`, valid shell, home dir exists) and run the npm/bun/yarn/pnpm/pkgbuild/autostart checks against each of their homes, not just yours — privilege-dropped per user via `sudo -u`. For shared/multi-user machines; not included in `--full`. | Yes |
 | `--scan-user=NAME` | Same checks as `--scan-all-homes`, but against one named user's home instead of enumerating everyone — repeatable (`--scan-user=alice --scan-user=bob`), mutually exclusive with `--scan-all-homes`, not included in `--full`. | Yes |
 | `--search-packages=PKG[,PKG...]` | Check package name(s) against every loaded threat list, independent of what's installed — no scan, prints a ready-to-copy `pacman -Rns` command for any match (plus a link to the aur-audit service page for aur-audit hits), and exits. | No |
-| `--full` | All of the above except `--check-list-overlap`, `--scan-all-homes`, and `--scan-user` | Partial |
+| `--vaur` | Warn about installed foreign packages that [VAUR](https://vaur.butterfly.so) reviewed as unsafe, at any score. The list is cached and matched locally; `--vaur --refresh` updates it. Not included in `--full`. | No |
+| `--full` | All of the above except `--vaur`, `--check-list-overlap`, `--scan-all-homes`, and `--scan-user` | Partial |
 | `--refresh (internet connection)` | Fetch the live package list from the Arch Linux HedgeDoc, plus the supplementary npm/CHAOS RAT/Russian Spam/Community Reports lists and the aur-audit black/red feed | — |
 | `--no-aur-audit` | Skip the aur-audit.wtako.net feed on `--refresh`. Persists via `AUR_AUDIT_ENABLE=false` in `~/.config/archcanary/env` | — |
 | `--verbose`, `-v`, `--debug` | Verbose output (`--debug` also enables `set -x`) | — |
