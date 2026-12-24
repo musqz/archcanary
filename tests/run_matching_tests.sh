@@ -4943,5 +4943,66 @@ test_systemd_unit_percent_escape
 $VERBOSE && msg "--- Test 47: notification history (--last, --last-clear, --notify-check) ---"
 test_notify_history
 
+test_vaur() {
+    local t out rc=0
+    t=$(mktemp -d)
+    mkdir "$t/bin"
+    cat > "$t/bin/curl" << 'FAKECURL'
+#!/bin/sh
+case "$*" in
+    *vaur.butterfly.so*page=1*)
+        printf '%s' '{"rows":[{"Findings":["a \"Name\":\"evil\" },{ quote"],"Name":"zzz-vaur-low","Score":4,"Version":"1.0-1","Status":"unsafe"}],"total":2,"page":1,"pages":2}' ;;
+    *vaur.butterfly.so*page=2*)
+        [ -n "$VAUR_FAIL" ] && exit 22
+        printf '%s' '{"rows":[{"Findings":[],"Name":"zzz-vaur-other","Score":9,"Version":"2:3.0-1","Status":"unsafe"}],"total":2,"page":2,"pages":2}' ;;
+    *) echo zzz-vaur-dummy ;;
+esac
+FAKECURL
+    cat > "$t/bin/pacman" << 'FAKEPAC'
+#!/bin/sh
+[ "$1" = "-Qm" ] && echo "zzz-vaur-low 0.9-1"
+exit 0
+FAKEPAC
+    chmod +x "$t/bin/curl" "$t/bin/pacman"
+    local env=(env HOME="$t" XDG_CONFIG_HOME="$t/.config" XDG_CACHE_HOME="$t/.cache" PATH="$t/bin:$PATH"
+               PACKAGE_ALLOWLIST_FILE="$t/none" PACMAN_LOG_GLOB="$t/none")
+
+    out=$("${env[@]}" bash "$REPO_DIR/archcanary.sh" --vaur --no-notify --color=never 2>&1) || rc=$?
+    if [[ $rc -eq 1 && "$out" == *"zzz-vaur-low [Low, score 4/10] installed 0.9-1, reviewed 1.0-1"* && "$out" != *zzz-vaur-other* ]]; then
+        pass "vaur: installed unsafe package warns with exit 1"
+    else
+        fail "vaur: rc=$rc output: $out"
+    fi
+
+    out=$("${env[@]}" VAUR_FAIL=1 bash "$REPO_DIR/archcanary.sh" --vaur --refresh --no-aur-audit --no-notify --color=never 2>&1) || true
+    if [[ "$out" == *"failed to fetch the VAUR list"* && "$(wc -l <"$t/.config/archcanary/vaur_unsafe.txt")" -eq 2 ]]; then
+        pass "vaur: a partial download keeps the cached list"
+    else
+        fail "vaur: cache clobbered: $out"
+    fi
+
+    local list="$t/.config/archcanary/vaur_unsafe.txt"
+    printf 'zzz-vaur-low EUID[$(touch %s)] 1\n' "$t/pwned" >"$list"
+    out=$("${env[@]}" bash "$REPO_DIR/archcanary.sh" --vaur --no-notify --color=never 2>&1) || true
+    if [[ ! -e "$t/pwned" && "$out" == *"RESULT: CLEAN"* ]]; then
+        pass "vaur: a crafted cache line is skipped, not evaluated"
+    else
+        fail "vaur: crafted cache line: $out"
+    fi
+
+    echo keep >"$t/target"
+    ln -sf "$t/target" "$list"
+    out=$("${env[@]}" bash "$REPO_DIR/archcanary.sh" --vaur --refresh --no-aur-audit --no-notify --color=never 2>&1) || true
+    if [[ "$(cat "$t/target")" == keep && ! -L "$list" ]]; then
+        pass "vaur: refresh replaces a symlinked cache instead of writing through it"
+    else
+        fail "vaur: symlinked cache written through: $out"
+    fi
+    rm -rf "$t"
+}
+
+$VERBOSE && msg "--- Test: VAUR unsafe reviews ---"
+test_vaur
+
 echo "=== Results: $PASS_COUNT PASS, $FAIL_COUNT FAIL ==="
 [[ $FAIL_COUNT -eq 0 ]] || exit 1
