@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.47 (2026-12-24)
+
 - Added: `--vaur` warns about installed foreign packages that [VAUR](https://vaur.butterfly.so) reviewed as unsafe, at any score (check [15], exit 1). The list is cached and matched locally; `--vaur --refresh` updates it. Not part of `--full`.
 - Fix: `--last` detail names the package when a finding line ends in `:` (it showed only "1 possibly infected package(s):").
 - Fix: the test suite no longer appends its fixture scans to the real `~/.local/share/archcanary/notifications.tsv`; run `archcanary --last-clear` to drop test entries from v0.1.46.
