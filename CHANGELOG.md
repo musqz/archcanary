@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changed: `--full` includes `--vaur`, now check [14]; `--check-list-overlap` is [15]. `--full` downloads the VAUR list if none is cached, and shows the check as `skipped (no list)` if that fails.
+
 ## v0.1.47 (2026-12-24)
 
 - Added: `--vaur` warns about installed foreign packages that [VAUR](https://vaur.butterfly.so) reviewed as unsafe, at any score (check [15], exit 1). The list is cached and matched locally; `--vaur --refresh` updates it. Not part of `--full`.
