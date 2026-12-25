@@ -17,7 +17,10 @@ REPO_DIR="$(dirname "$SCRIPT_DIR")"
 VERBOSE=false
 # Scans in the tests would otherwise append to the real notification history.
 ARCHCANARY_NOTIFY_LOG="$(mktemp)"; export ARCHCANARY_NOTIFY_LOG
-trap 'rm -f "$ARCHCANARY_NOTIFY_LOG"' EXIT
+# A non-empty cache keeps --full scans from downloading the VAUR list.
+VAUR_LIST="$(mktemp)"; export VAUR_LIST
+echo 'zzz-vaur-none 1 1-1' > "$VAUR_LIST"
+trap 'rm -f "$ARCHCANARY_NOTIFY_LOG" "$VAUR_LIST"' EXIT
 FAIL_COUNT=0
 PASS_COUNT=0
 
@@ -4965,7 +4968,7 @@ exit 0
 FAKEPAC
     chmod +x "$t/bin/curl" "$t/bin/pacman"
     local env=(env HOME="$t" XDG_CONFIG_HOME="$t/.config" XDG_CACHE_HOME="$t/.cache" PATH="$t/bin:$PATH"
-               PACKAGE_ALLOWLIST_FILE="$t/none" PACMAN_LOG_GLOB="$t/none")
+               PACKAGE_ALLOWLIST_FILE="$t/none" PACMAN_LOG_GLOB="$t/none" VAUR_LIST=)
 
     out=$("${env[@]}" bash "$REPO_DIR/archcanary.sh" --vaur --no-notify --color=never 2>&1) || rc=$?
     if [[ $rc -eq 1 && "$out" == *"zzz-vaur-low [Low, score 4/10] installed 0.9-1, reviewed 1.0-1"* && "$out" != *zzz-vaur-other* ]]; then
@@ -4979,6 +4982,13 @@ FAKEPAC
         pass "vaur: a partial download keeps the cached list"
     else
         fail "vaur: cache clobbered: $out"
+    fi
+
+    out=$("${env[@]}" bash "$REPO_DIR/archcanary.sh" --full --no-notify --color=never 2>&1) || true
+    if [[ "$out" == *"[14] VAUR unsafe reviews"* ]]; then
+        pass "vaur: included in --full"
+    else
+        fail "vaur: missing from --full: $out"
     fi
 
     local list="$t/.config/archcanary/vaur_unsafe.txt"

@@ -582,7 +582,7 @@ for arg in "$@"; do
         --vaur)          CHECK_VAUR=true ;;
         --scan-all-homes) SCAN_ALL_HOMES=true ;;
         --scan-user=*)    SCAN_USER_OPTS+=("${arg#*=}") ;;
-        --full)          CHECK_SYSTEMD=true; CHECK_EBPF=true; CHECK_NPM_CACHE=true; CHECK_BUN_CACHE=true; CHECK_YARN_CACHE=true; CHECK_PNPM_CACHE=true; CHECK_PKGBUILD=true; CHECK_BPFTOOL=true; CHECK_LDSO=true; CHECK_AUTOSTART=true; CHECK_KMOD=true; CHECK_LYNIS=true; CHECK_PKGINTEG=true; CHECK_FULL=true ;;
+        --full)          CHECK_SYSTEMD=true; CHECK_EBPF=true; CHECK_NPM_CACHE=true; CHECK_BUN_CACHE=true; CHECK_YARN_CACHE=true; CHECK_PNPM_CACHE=true; CHECK_PKGBUILD=true; CHECK_BPFTOOL=true; CHECK_LDSO=true; CHECK_AUTOSTART=true; CHECK_KMOD=true; CHECK_LYNIS=true; CHECK_PKGINTEG=true; CHECK_VAUR=true; CHECK_FULL=true ;;
         --refresh)               REFRESH_PACKAGE_LIST=true ;;
         --verbose|-v)            VERBOSE=true ;;
         --debug)                 VERBOSE=true; set -x ;;
@@ -656,7 +656,7 @@ for arg in "$@"; do
             echo "  --full             Enable all checks"
             echo "  --refresh          Download the latest package list before scanning (incl. aur-audit black/red feed)"
             echo "  --vaur             Warn about installed foreign packages that VAUR (vaur.butterfly.so) reviewed as unsafe"
-            echo "                     (cached; update with --vaur --refresh; not included in --full)"
+            echo "                     (cached; update with --refresh)"
             echo "  --no-aur-audit     Skip the aur-audit.wtako.net feed on --refresh (env: AUR_AUDIT_ENABLE=false)"
             echo "  --verbose, -v, --debug    Verbose output (--debug also enables set -x)"
             echo "  --log-file=PATH           Write full detail log to PATH (auto: ~/.cache/archcanary/aur-check-<date>.log)"
@@ -4477,7 +4477,7 @@ check_pkginteg() {
 }
 
 # ---------------------------------------------------------------------------
-# Check 15: VAUR unsafe reviews (opt-in, warn-only). The whole list is
+# Check 14: VAUR unsafe reviews (warn-only). The whole list is
 # downloaded and matched locally, so no package names leave the machine.
 # ---------------------------------------------------------------------------
 _refresh_vaur() {
@@ -4589,7 +4589,7 @@ check_vaur() {
 }
 
 # ---------------------------------------------------------------------------
-# Check 14: Custom-list entries already covered by an official list
+# Check 15: Custom-list entries already covered by an official list
 # A note, not a warning — never affects EXIT_CODE, doesn't warn in the check
 # summary either. Just a quick way to keep track of what's redundant between
 # your own list(s) and the official ones, so extra_lists.conf doesn't quietly
@@ -5430,19 +5430,19 @@ if $CHECK_PKGINTEG; then
 fi
 
 if $CHECK_VAUR; then
-    echo "--- [15] VAUR unsafe reviews ---"
+    echo "--- [14] VAUR unsafe reviews ---"
     check_vaur && ret=$? || ret=$?
     [[ $ret -gt $EXIT_CODE ]] && EXIT_CODE=$ret
-    _rec "VAUR unsafe reviews" "$ret" "15"
+    _rec "VAUR unsafe reviews" "$ret" "14"
     echo
 fi
 
 if $CHECK_LIST_OVERLAP; then
-    echo "--- [14] Custom-list entries already covered elsewhere ---"
+    echo "--- [15] Custom-list entries already covered elsewhere ---"
     check_list_overlap
     # Always "clean" in the summary — this is a note, not a warning, so it
     # never signals a problem in the summary table itself.
-    _rec "List overlap check" 0 "14"
+    _rec "List overlap check" 0 "15"
     echo
 fi
 
