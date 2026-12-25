@@ -4991,6 +4991,13 @@ FAKEPAC
         fail "vaur: missing from --full: $out"
     fi
 
+    out=$("${env[@]}" VAUR_LIST="$t/absent" VAUR_FAIL=1 bash "$REPO_DIR/archcanary.sh" --full --no-aur-audit --no-notify --color=never 2>&1) || true
+    if [[ "$out" == *"VAUR unsafe reviews"*"skipped (no list)"* ]]; then
+        pass "vaur: a failed download under --full is a skip"
+    else
+        fail "vaur: failed download under --full: $out"
+    fi
+
     local list="$t/.config/archcanary/vaur_unsafe.txt"
     printf 'zzz-vaur-low EUID[$(touch %s)] 1\n' "$t/pwned" >"$list"
     out=$("${env[@]}" bash "$REPO_DIR/archcanary.sh" --vaur --no-notify --color=never 2>&1) || true
