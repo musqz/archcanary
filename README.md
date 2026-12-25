@@ -54,9 +54,9 @@ archcanary-tui
 Every scan prints a per-check summary before the final verdict:
 
 ```
- Check summary
+Check summary
  ───────────────────────────────────────────────────────
- [1]  Package list (2506 pkgs)             ✅  clean
+ [1]  Package list (3761 pkgs)             ✅  clean
  [2]  pacman.log history                   ✅  clean
  [3]  Systemd persistence                  ✅  clean
  [4]  eBPF rootkit traces                  ✅  clean
@@ -65,16 +65,18 @@ Every scan prints a per-check summary before the final verdict:
  [6b] yarn cache                           ✅  clean
  [6c] pnpm cache                           ✅  clean
  [7]  PKGBUILD obfuscation scan            ✅  clean
- [8]  eBPF programs (bpftool)              ✅  clean
+ [8]  eBPF programs (bpftool)              ⚠   skipped (needs root)
  [9]  ld.so.preload injection              ✅  clean
  [10] Autostart, shell RCs, user bin       ✅  clean
- [11] Kernel modules (DKMS)                ✅  clean
- [12] Lynis hardening                      ✅  clean
+ [11] Kernel modules (DKMS)                ⚠   skipped (needs root)
+ [12] Lynis hardening                      ⚠   skipped (needs root)
  [13] Package integrity                    ✅  clean
  [14] VAUR unsafe reviews                  ✅  clean
  ───────────────────────────────────────────────────────
 ============================================================
- RESULT: CLEAN - No indicators found.
+ RESULT: CLEAN (INCOMPLETE) - No indicators found in the checks that ran; see below.
+ INCOMPLETE: 3 root check(s) skipped (no root): bpftool kmod lynis
+ Re-run with sudo for the full picture: sudo archcanary.sh --full
 ============================================================
 ```
 
