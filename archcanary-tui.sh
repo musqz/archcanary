@@ -45,8 +45,9 @@ declare -A CHECK_FLAGS=(
     [pkgbuild]="--check-pkgbuild"
     [ldso]="--check-ldso"
     [autostart]="--check-autostart"
+    [vaur]="--vaur"
 )
-CHECK_ORDER=(systemd npm bun yarn pnpm pkgbuild ldso autostart)
+CHECK_ORDER=(systemd npm bun yarn pnpm pkgbuild ldso autostart vaur)
 declare -A CHECK_LABELS=(
     [systemd]="Systemd persistence"
     [npm]="npm cache"
@@ -56,6 +57,7 @@ declare -A CHECK_LABELS=(
     [pkgbuild]="PKGBUILD / .install files"
     [ldso]="ld.so.preload injection"
     [autostart]="Autostart, shell RCs, user bin"
+    [vaur]="VAUR unsafe reviews"
 )
 
 declare -A ROOT_CHECK_FLAGS=(
