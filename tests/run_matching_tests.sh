@@ -5006,6 +5006,14 @@ FAKEPAC
     else
         fail "vaur: same version: $out"
     fi
+    printf '#!/bin/sh\n[ "$1" = "-Qm" ] && echo "zzz-vaur-git r2.def-1"\nexit 0\n' >"$t/bin/pacman"
+    echo 'zzz-vaur-git 4 r1.abc-1' >"$list"
+    out=$("${env[@]}" bash "$REPO_DIR/archcanary.sh" --vaur --no-notify --color=never 2>&1) || true
+    if [[ "$out" == *"reviewed r1.abc-1 (VCS package, versions not comparable)"* ]]; then
+        pass "vaur: a VCS package is not called another version"
+    else
+        fail "vaur: VCS note: $out"
+    fi
     printf 'zzz-vaur-low EUID[$(touch %s)] 1\n' "$t/pwned" >"$list"
     out=$("${env[@]}" bash "$REPO_DIR/archcanary.sh" --vaur --no-notify --color=never 2>&1) || true
     if [[ ! -e "$t/pwned" && "$out" == *"RESULT: CLEAN"* ]]; then

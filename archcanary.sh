@@ -656,7 +656,7 @@ for arg in "$@"; do
             echo "  --run-lynis        Run a full Lynis audit (lynis audit system) and exit — not included in --full"
             echo "  --full             Enable all checks (downloads the VAUR list if none is cached)"
             echo "  --refresh          Download the latest package list before scanning (incl. aur-audit black/red feed)"
-            echo "  --vaur             Warn about installed foreign packages that VAUR (vaur.butterfly.so) reviewed as unsafe"
+            echo "  --vaur             Warn about installed foreign packages that VAUR (vaur.butterfly.so) reviewed as unsafe, at same or other version"
             echo "                     (cached; update with --vaur --refresh or --full --refresh)"
             echo "  --no-aur-audit     Skip the aur-audit.wtako.net feed on --refresh (env: AUR_AUDIT_ENABLE=false)"
             echo "  --verbose, -v, --debug    Verbose output (--debug also enables set -x)"
@@ -4568,7 +4568,12 @@ check_vaur() {
             level="$level, score $s/10"
         fi
         note="other version"
-        [[ "$inst" == "${reviewed[$pkg]}" ]] && note="same version"
+        if [[ "$inst" == "${reviewed[$pkg]}" ]]; then
+            note="same version"
+        elif [[ "$pkg" =~ -(git|svn|hg|bzr)$ ]]; then
+            # pkgver() rewrites the version at build time
+            note="VCS package, versions not comparable"
+        fi
         found+=("$pkg [$level] installed $inst, reviewed ${reviewed[$pkg]} ($note)
       https://vaur.butterfly.so/packages/$pkg")
     done < <(pacman -Qm)
