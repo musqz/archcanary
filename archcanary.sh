@@ -656,7 +656,7 @@ for arg in "$@"; do
             echo "  --run-lynis        Run a full Lynis audit (lynis audit system) and exit — not included in --full"
             echo "  --full             Enable all checks (downloads the VAUR list if none is cached)"
             echo "  --refresh          Download the latest package list before scanning (incl. aur-audit black/red feed)"
-            echo "  --vaur             Warn about installed foreign packages that VAUR (vaur.butterfly.so) reviewed as unsafe"
+            echo "  --vaur             Warn about installed foreign packages that VAUR (vaur.butterfly.so) reviewed as unsafe, at same or other version"
             echo "                     (cached; update with --vaur --refresh or --full --refresh)"
             echo "  --no-aur-audit     Skip the aur-audit.wtako.net feed on --refresh (env: AUR_AUDIT_ENABLE=false)"
             echo "  --verbose, -v, --debug    Verbose output (--debug also enables set -x)"
@@ -4549,7 +4549,7 @@ check_vaur() {
     local -a _pkg_allow found=()
     IFS=: read -ra _pkg_allow <<< "${PACKAGE_ALLOWLIST:-}"
     local -a levels=(None Low Medium High Critical)
-    local pkg inst level fp
+    local pkg inst level fp note
     while read -r pkg inst; do
         [[ -v score["$pkg"] ]] || continue
         if _allowlist_contains "$pkg" _pkg_allow; then
@@ -4567,7 +4567,14 @@ check_vaur() {
             seen[$level]=1
             level="$level, score $s/10"
         fi
-        found+=("$pkg [$level] installed $inst, reviewed ${reviewed[$pkg]}
+        note="other version"
+        if [[ "$inst" == "${reviewed[$pkg]}" ]]; then
+            note="same version"
+        elif [[ "$pkg" =~ -(git|svn|hg|bzr)$ ]]; then
+            # pkgver() rewrites the version at build time
+            note="VCS package, versions not comparable"
+        fi
+        found+=("$pkg [$level] installed $inst, reviewed ${reviewed[$pkg]} ($note)
       https://vaur.butterfly.so/packages/$pkg")
     done < <(pacman -Qm)
 
@@ -4589,6 +4596,8 @@ check_vaur() {
         [[ -v seen["$level"] ]] && echo "  $level: ${about[$level]}."
     done
     echo "  These are AI reviews by a third party. Read the package page before acting."
+    echo "  After checking a review, you can silence that package (checks [1] and [14]):"
+    echo "    pkexec /usr/lib/archcanary/root-helper --allowlist-add=package:NAME"
     return 1
 }
 

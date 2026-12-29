@@ -156,6 +156,8 @@ status, never warns in the check summary, and not included in
 Warn about installed foreign packages that
 .I vaur.butterfly.so
 (VAUR, a third-party AI-reviewed AUR mirror) marked unsafe, at any score.
+Each warning says whether the review is for the installed version or another one;
+for VCS packages (\-git, \-svn, \-hg, \-bzr) differing versions are not comparable.
 The whole list is downloaded once, cached in
 .I ~/.config/archcanary/vaur_unsafe.txt
 and matched locally; no package names are sent.
