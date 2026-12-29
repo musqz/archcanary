@@ -4971,7 +4971,7 @@ FAKEPAC
                PACKAGE_ALLOWLIST_FILE="$t/none" PACMAN_LOG_GLOB="$t/none" VAUR_LIST=)
 
     out=$("${env[@]}" bash "$REPO_DIR/archcanary.sh" --vaur --no-notify --color=never 2>&1) || rc=$?
-    if [[ $rc -eq 1 && "$out" == *"zzz-vaur-low [Low, score 4/10] installed 0.9-1, reviewed 1.0-1 (other version)"* && "$out" != *zzz-vaur-other* ]]; then
+    if [[ $rc -eq 1 && "$out" == *"zzz-vaur-low [Low, score 4/10] installed 0.9-1, reviewed 1.0-1 (other version)"* && "$out" == *"--allowlist-add=package:NAME"* && "$out" != *zzz-vaur-other* ]]; then
         pass "vaur: installed unsafe package warns with exit 1"
     else
         fail "vaur: rc=$rc output: $out"

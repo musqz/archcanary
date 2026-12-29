@@ -4596,6 +4596,8 @@ check_vaur() {
         [[ -v seen["$level"] ]] && echo "  $level: ${about[$level]}."
     done
     echo "  These are AI reviews by a third party. Read the package page before acting."
+    echo "  After checking a review, you can silence that package (checks [1] and [14]):"
+    echo "    pkexec /usr/lib/archcanary/root-helper --allowlist-add=package:NAME"
     return 1
 }
 
