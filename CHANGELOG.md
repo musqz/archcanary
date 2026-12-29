@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.49 (2026-12-29)
+
 - Changed: the `--vaur` warning marks each package `same version` or `other version` against the review; a `-git`/`-svn`/`-hg`/`-bzr` package with a differing version is marked not comparable.
 - Added: the `--vaur` warning prints the package allowlist command.
 
