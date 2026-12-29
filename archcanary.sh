@@ -4549,7 +4549,7 @@ check_vaur() {
     local -a _pkg_allow found=()
     IFS=: read -ra _pkg_allow <<< "${PACKAGE_ALLOWLIST:-}"
     local -a levels=(None Low Medium High Critical)
-    local pkg inst level fp
+    local pkg inst level fp note
     while read -r pkg inst; do
         [[ -v score["$pkg"] ]] || continue
         if _allowlist_contains "$pkg" _pkg_allow; then
@@ -4567,7 +4567,9 @@ check_vaur() {
             seen[$level]=1
             level="$level, score $s/10"
         fi
-        found+=("$pkg [$level] installed $inst, reviewed ${reviewed[$pkg]}
+        note="other version"
+        [[ "$inst" == "${reviewed[$pkg]}" ]] && note="same version"
+        found+=("$pkg [$level] installed $inst, reviewed ${reviewed[$pkg]} ($note)
       https://vaur.butterfly.so/packages/$pkg")
     done < <(pacman -Qm)
 

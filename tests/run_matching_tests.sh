@@ -4971,7 +4971,7 @@ FAKEPAC
                PACKAGE_ALLOWLIST_FILE="$t/none" PACMAN_LOG_GLOB="$t/none" VAUR_LIST=)
 
     out=$("${env[@]}" bash "$REPO_DIR/archcanary.sh" --vaur --no-notify --color=never 2>&1) || rc=$?
-    if [[ $rc -eq 1 && "$out" == *"zzz-vaur-low [Low, score 4/10] installed 0.9-1, reviewed 1.0-1"* && "$out" != *zzz-vaur-other* ]]; then
+    if [[ $rc -eq 1 && "$out" == *"zzz-vaur-low [Low, score 4/10] installed 0.9-1, reviewed 1.0-1 (other version)"* && "$out" != *zzz-vaur-other* ]]; then
         pass "vaur: installed unsafe package warns with exit 1"
     else
         fail "vaur: rc=$rc output: $out"
@@ -4999,6 +4999,13 @@ FAKEPAC
     fi
 
     local list="$t/.config/archcanary/vaur_unsafe.txt"
+    echo 'zzz-vaur-low 4 0.9-1' >"$list"
+    out=$("${env[@]}" bash "$REPO_DIR/archcanary.sh" --vaur --no-notify --color=never 2>&1) || true
+    if [[ "$out" == *"installed 0.9-1, reviewed 0.9-1 (same version)"* ]]; then
+        pass "vaur: a matching version is marked"
+    else
+        fail "vaur: same version: $out"
+    fi
     printf 'zzz-vaur-low EUID[$(touch %s)] 1\n' "$t/pwned" >"$list"
     out=$("${env[@]}" bash "$REPO_DIR/archcanary.sh" --vaur --no-notify --color=never 2>&1) || true
     if [[ ! -e "$t/pwned" && "$out" == *"RESULT: CLEAN"* ]]; then
