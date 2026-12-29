@@ -21,6 +21,6 @@ pkgbase = archcanary
 	backup = etc/archcanary/autostart_allowlist.conf
 	backup = etc/archcanary/package_allowlist.conf
 	source = archcanary-0.1.49.tar.gz::https://github.com/musqz/archcanary/archive/v0.1.49.tar.gz
-	sha256sums = SKIP
+	sha256sums = 68d99b472e2ad211c095ad30352be29b71f4e33aae8ffb65cd350e83e161c1d1
 
 pkgname = archcanary
