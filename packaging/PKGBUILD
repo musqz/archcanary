@@ -23,7 +23,7 @@ backup=('etc/archcanary/dkms_allowlist.conf'
         'etc/archcanary/package_allowlist.conf')
 install=archcanary.install
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('68d99b472e2ad211c095ad30352be29b71f4e33aae8ffb65cd350e83e161c1d1')
 
 package() {
   cd "$srcdir/$pkgname-$pkgver"
