@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.50 (2026-12-31)
+
 - Added: archcanary-tui's Individual checks menu includes VAUR unsafe reviews.
 
 ## v0.1.49 (2026-12-29)
